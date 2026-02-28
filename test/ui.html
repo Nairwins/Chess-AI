@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chess AI Tester</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111;
+    --border: #222;
+    --accent: #c8a84b;
+    --accent2: #e8c870;
+    --light-sq: #f0d9b5;
+    --dark-sq: #b58863;
+    --highlight: rgba(200, 168, 75, 0.5);
+    --check: rgba(220, 50, 50, 0.7);
+    --text: #e8e8e8;
+    --muted: #666;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.2rem;
+    letter-spacing: 6px;
+    color: var(--accent);
+    line-height: 1;
+  }
+  header p {
+    color: var(--muted);
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: auto 300px;
+    gap: 20px;
+    align-items: start;
+    max-width: 900px;
+    width: 100%;
+  }
+
+  /* ── Controls ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 18px;
+  }
+
+  .panel h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    letter-spacing: 4px;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+  }
+
+  label {
+    display: block;
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  select, input[type=range], input[type=text] {
+    width: 100%;
+    background: #1a1a1a;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    margin-bottom: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+
+  .diff-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .diff-row input { margin-bottom: 0; flex: 1; accent-color: var(--accent); }
+  .diff-val {
+    font-size: 1.1rem;
+    color: var(--accent);
+    font-weight: 700;
+    width: 20px;
+    text-align: center;
+  }
+
+  button {
+    width: 100%;
+    padding: 10px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem;
+    letter-spacing: 3px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    margin-bottom: 8px;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn-secondary:hover { background: rgba(200,168,75,0.1); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  .status-badge {
+    text-align: center;
+    padding: 8px;
+    font-size: 0.7rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 700;
+    margin-bottom: 14px;
+    border: 1px solid;
+  }
+  .status-waiting  { color: var(--muted); border-color: var(--border); }
+  .status-ongoing  { color: #4caf88; border-color: #4caf88; }
+  .status-check    { color: #f0a030; border-color: #f0a030; }
+  .status-checkmate{ color: #e05555; border-color: #e05555; }
+  .status-stalemate{ color: #8888ff; border-color: #8888ff; }
+  .status-thinking { color: var(--accent); border-color: var(--accent); animation: pulse 0.8s ease-in-out infinite alternate; }
+
+  @keyframes pulse { from { opacity:1; } to { opacity:0.4; } }
+
+  /* ── Move Log ── */
+  .move-log {
+    max-height: 160px;
+    overflow-y: auto;
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.8;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .move-log .entry { display: flex; gap: 8px; }
+  .move-log .num   { color: var(--border); min-width: 28px; }
+  .move-log .player-m { color: var(--text); }
+  .move-log .ai-m    { color: var(--accent); }
+
+  .game-id-display {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-align: center;
+    word-break: break-all;
+    margin-bottom: 14px;
+  }
+  .game-id-display span { color: var(--accent); }
+
+  /* ── Board ── */
+  .board-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .board-container {
+    position: relative;
+    user-select: none;
+  }
+
+  .coords-top, .coords-bottom {
+    display: flex;
+    padding-left: 22px;
+    width: 100%;
+  }
+  .coords-left, .coords-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    height: 100%;
+  }
+  .coord {
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 1px;
+  }
+  .coords-left .coord, .coords-right .coord { width: 18px; }
+  .coords-top .coord, .coords-bottom .coord { flex: 1; }
+
+  .board-inner {
+    display: flex;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    border: 2px solid #333;
+    box-shadow: 0 0 40px rgba(200,168,75,0.08), 0 20px 60px rgba(0,0,0,0.8);
+  }
+
+  .sq {
+    width: 68px;
+    height: 68px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 44px;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.12s;
+  }
+  .sq.light { background: var(--light-sq); }
+  .sq.dark  { background: var(--dark-sq); }
+  .sq.selected { background: var(--highlight) !important; box-shadow: inset 0 0 0 3px var(--accent); }
+  .sq.legal-target::after {
+    content: '';
+    position: absolute;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.18);
+    pointer-events: none;
+  }
+  .sq.legal-target.has-piece::after {
+    width: 100%; height: 100%;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: inset 0 0 0 4px rgba(0,0,0,0.3);
+  }
+  .sq.last-move { background: rgba(170,162,58,0.45) !important; }
+  .sq.in-check  { background: var(--check) !important; }
+  .sq:hover { filter: brightness(1.08); }
+  .sq.locked { cursor: not-allowed; }
+
+  .piece {
+    pointer-events: none;
+    line-height: 1;
+    filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.4));
+    transition: transform 0.12s;
+  }
+  .sq:hover .piece { transform: scale(1.08); }
+
+  .promotion-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .promotion-modal.show { display: flex; }
+  .promotion-modal h3 { font-family: 'Bebas Neue'; letter-spacing: 4px; color: var(--accent); font-size: 1.4rem; }
+  .promo-pieces {
+    display: flex;
+    gap: 8px;
+  }
+  .promo-piece {
+    width: 70px; height: 70px;
+    background: #1a1a1a;
+    border: 1px solid var(--border);
+    font-size: 46px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .promo-piece:hover { border-color: var(--accent); }
+
+  /* ── API Log ── */
+  .api-log {
+    background: #080808;
+    border: 1px solid var(--border);
+    padding: 12px;
+    font-size: 0.62rem;
+    max-height: 100px;
+    overflow-y: auto;
+    color: var(--muted);
+    line-height: 1.7;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .api-log .req { color: #4a9eff; }
+  .api-log .res { color: #4caf88; }
+  .api-log .err { color: #e05555; }
+
+  .sep { height: 1px; background: var(--border); margin: 14px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Chess AI</h1>
+  <p>Local API Tester</p>
+</header>
+
+<div class="main">
+  <!-- Board -->
+  <div class="board-wrap">
+    <div class="coords-top" id="files-top"></div>
+    <div class="board-inner">
+      <div class="coords-left" id="ranks-left"></div>
+      <div id="board"></div>
+      <div class="coords-right" id="ranks-right"></div>
+    </div>
+    <div class="coords-bottom" id="files-bottom"></div>
+    <div class="api-log" id="apiLog" style="width:100%;margin-top:10px;">
+      <span class="req">// API log will appear here</span>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="panel">
+      <h2>New Game</h2>
+
+      <label>API Base URL</label>
+      <input type="text" id="apiUrl" value="http://localhost:8000">
+
+      <label>Play as</label>
+      <select id="playerColor">
+        <option value="black">White (AI = Black)</option>
+        <option value="white">Black (AI = White)</option>
+        <option value="random">Random</option>
+      </select>
+
+      <label>AI Difficulty</label>
+      <div class="diff-row">
+        <input type="range" id="difficulty" min="1" max="5" value="3">
+        <span class="diff-val" id="diffVal">3</span>
+      </div>
+
+      <button class="btn-primary" id="newGameBtn" onclick="newGame()">▶ Start Game</button>
+      <button class="btn-secondary" id="resetBtn" onclick="resetBoard()" disabled>↺ Reset</button>
+
+      <div class="sep"></div>
+
+      <div class="status-badge status-waiting" id="statusBadge">WAITING</div>
+      <div class="game-id-display" id="gameIdDisplay">No active game</div>
+    </div>
+
+    <div class="panel">
+      <h2>Move Log</h2>
+      <div class="move-log" id="moveLog"><span style="color:var(--muted)">No moves yet</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Promotion modal -->
+<div class="promotion-modal" id="promoModal">
+  <h3>Promote Pawn</h3>
+  <div class="promo-pieces" id="promoPieces"></div>
+</div>
+
+<script>
+// ── Chess State ──────────────────────────────────────────────────────────────
+
+const PIECES = {
+  'K':'♔','Q':'♕','R':'♖','B':'♗','N':'♘','P':'♙',
+  'k':'♚','q':'♛','r':'♜','b':'♝','n':'♞','p':'♟',
+};
+
+const FILES = ['a','b','c','d','e','f','g','h'];
+const RANKS = ['8','7','6','5','4','3','2','1'];
+
+let gameId = null;
+let aiRole = null;   // 'white' | 'black'
+let currentFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+let selectedSq = null;
+let legalMoves = [];   // list of UCI strings from client-side pseudo-legal (simplified)
+let playerTurn = true;
+let gameOver = false;
+let moveHistory = [];   // [{player, ai}]
+let lastMove = null;    // {from, to}
+let pendingPromo = null;
+let flipped = false;
+
+// ── Board Rendering ──────────────────────────────────────────────────────────
+
+function buildCoords() {
+  const ft = document.getElementById('files-top');
+  const fb = document.getElementById('files-bottom');
+  const rl = document.getElementById('ranks-left');
+  const rr = document.getElementById('ranks-right');
+
+  const fileLabels = flipped ? [...FILES].reverse() : FILES;
+  const rankLabels = flipped ? [...RANKS].reverse() : RANKS;
+
+  ft.innerHTML = fb.innerHTML = '';
+  rl.innerHTML = rr.innerHTML = '';
+
+  fileLabels.forEach(f => {
+    ft.innerHTML += `<div class="coord">${f}</div>`;
+    fb.innerHTML += `<div class="coord">${f}</div>`;
+  });
+  rankLabels.forEach(r => {
+    rl.innerHTML += `<div class="coord">${r}</div>`;
+    rr.innerHTML += `<div class="coord">${r}</div>`;
+  });
+}
+
+function parseFen(fen) {
+  const board = {};
+  const parts = fen.split(' ');
+  const rows = parts[0].split('/');
+
+  rows.forEach((row, ri) => {
+    let fi = 0;
+    for (const ch of row) {
+      if (ch >= '1' && ch <= '8') { fi += parseInt(ch); }
+      else {
+        const rank = 8 - ri;
+        const file = fi + 1;
+        const sq = FILES[file - 1] + rank;
+        board[sq] = ch;
+        fi++;
+      }
+    }
+  });
+  return { board, turn: parts[1], castling: parts[2] };
+}
+
+function renderBoard(fen) {
+  const { board, turn } = parseFen(fen);
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  buildCoords();
+
+  const visRanks = flipped ? [...RANKS].reverse() : RANKS;
+  const visFiles = flipped ? [...FILES].reverse() : FILES;
+
+  visRanks.forEach(rank => {
+    visFiles.forEach(file => {
+      const sq = file + rank;
+      const fileIdx = FILES.indexOf(file);
+      const rankIdx = parseInt(rank) - 1;
+      const isLight = (fileIdx + rankIdx) % 2 === 1;
+
+      const div = document.createElement('div');
+      div.className = `sq ${isLight ? 'light' : 'dark'}`;
+      div.dataset.sq = sq;
+
+      if (selectedSq === sq) div.classList.add('selected');
+      if (lastMove && (sq === lastMove.from || sq === lastMove.to)) div.classList.add('last-move');
+      if (legalMoves.some(m => m.endsWith(sq) || m.slice(2,4) === sq) && selectedSq) {
+        div.classList.add('legal-target');
+        if (board[sq]) div.classList.add('has-piece');
+      }
+      if (!playerTurn || gameOver) div.classList.add('locked');
+
+      if (board[sq]) {
+        const span = document.createElement('span');
+        span.className = 'piece';
+        span.textContent = PIECES[board[sq]] || '';
+        div.appendChild(span);
+      }
+
+      div.addEventListener('click', () => onSquareClick(sq, board, turn));
+      el.appendChild(div);
+    });
+  });
+}
+
+// ── Move Handling ────────────────────────────────────────────────────────────
+
+function onSquareClick(sq, board, turn) {
+  if (!gameId || !playerTurn || gameOver) return;
+
+  const piece = board[sq];
+  const isPlayerPiece = piece && (
+    (aiRole === 'white' && piece === piece.toLowerCase()) ||
+    (aiRole === 'black' && piece === piece.toUpperCase())
+  );
+
+  if (selectedSq === null) {
+    if (!isPlayerPiece) return;
+    selectedSq = sq;
+    computeSimpleLegalMoves(sq, board, turn);
+    renderBoard(currentFen);
+    return;
+  }
+
+  if (sq === selectedSq) {
+    selectedSq = null; legalMoves = [];
+    renderBoard(currentFen); return;
+  }
+
+  // Re-select own piece
+  if (isPlayerPiece) {
+    selectedSq = sq;
+    computeSimpleLegalMoves(sq, board, turn);
+    renderBoard(currentFen); return;
+  }
+
+  // Try move
+  const from = selectedSq;
+  const to = sq;
+  const uci = from + to;
+
+  // Check promotion
+  const movingPiece = board[from];
+  const isPromo = movingPiece && movingPiece.toLowerCase() === 'p' &&
+    ((movingPiece === 'P' && to[1] === '8') || (movingPiece === 'p' && to[1] === '1'));
+
+  if (isPromo) {
+    pendingPromo = { from, to };
+    selectedSq = null; legalMoves = [];
+    showPromoModal(movingPiece === 'P');
+    return;
+  }
+
+  selectedSq = null; legalMoves = [];
+  sendPlayerMove(uci);
+}
+
+function computeSimpleLegalMoves(sq, board, turn) {
+  // Very simplified: just highlight possible destination squares
+  // The real legality is validated server-side
+  legalMoves = [];
+  const piece = board[sq];
+  if (!piece) return;
+
+  const file = FILES.indexOf(sq[0]);
+  const rank = parseInt(sq[1]);
+
+  const addIfValid = (f, r, checkEmpty = false) => {
+    if (f < 0 || f > 7 || r < 1 || r > 8) return;
+    const target = FILES[f] + r;
+    const occupant = board[target];
+    const friendlyColor = piece === piece.toUpperCase() ? 'upper' : 'lower';
+    const isFriendly = occupant && ((friendlyColor === 'upper') === (occupant === occupant.toUpperCase()));
+    if (!isFriendly && (!checkEmpty || !occupant)) {
+      legalMoves.push(sq + target);
+    }
+  };
+
+  const p = piece.toLowerCase();
+
+  if (p === 'p') {
+    const dir = piece === 'P' ? 1 : -1;
+    const startRank = piece === 'P' ? 2 : 7;
+    addIfValid(file, rank + dir, true);
+    if (rank === startRank && !board[FILES[file] + (rank + dir)]) addIfValid(file, rank + dir * 2, true);
+    // Captures
+    [-1, 1].forEach(df => {
+      const t = FILES[file + df] + (rank + dir);
+      if (board[t] && ((piece === 'P') !== (board[t] === board[t].toUpperCase()))) legalMoves.push(sq + t);
+    });
+  } else if (p === 'n') {
+    [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([df,dr]) => addIfValid(file+df, rank+dr));
+  } else if (p === 'b') {
+    for (let i = 1; i < 8; i++) { for (const [df,dr] of [[-1,-1],[-1,1],[1,-1],[1,1]]) { const t = FILES[file+df*i]; if (!t) break; const tt = t+(rank+dr*i); if (tt[1]<1||tt[1]>8) break; addIfValid(file+df*i,rank+dr*i); if(board[tt]) break; } }
+    // simplified
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([df,dr]) => { for(let i=1;i<8;i++){ const nf=file+df*i,nr=rank+dr*i; if(nf<0||nf>7||nr<1||nr>8) break; const t=FILES[nf]+nr; addIfValid(nf,nr); if(board[t]) break; }});
+  } else if (p === 'r') {
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(([df,dr]) => { for(let i=1;i<8;i++){ const nf=file+df*i,nr=rank+dr*i; if(nf<0||nf>7||nr<1||nr>8) break; const t=FILES[nf]+nr; addIfValid(nf,nr); if(board[t]) break; }});
+  } else if (p === 'q') {
+    [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([df,dr]) => { for(let i=1;i<8;i++){ const nf=file+df*i,nr=rank+dr*i; if(nf<0||nf>7||nr<1||nr>8) break; const t=FILES[nf]+nr; addIfValid(nf,nr); if(board[t]) break; }});
+  } else if (p === 'k') {
+    [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([df,dr]) => addIfValid(file+df,rank+dr));
+  }
+}
+
+function showPromoModal(isWhite) {
+  const pieces = isWhite ? ['♕','♖','♗','♘'] : ['♛','♜','♝','♞'];
+  const keys    = ['q','r','b','n'];
+  const modal = document.getElementById('promoModal');
+  const cont  = document.getElementById('promoPieces');
+  cont.innerHTML = '';
+  pieces.forEach((p, i) => {
+    const div = document.createElement('div');
+    div.className = 'promo-piece';
+    div.textContent = p;
+    div.onclick = () => {
+      modal.classList.remove('show');
+      const uci = pendingPromo.from + pendingPromo.to + keys[i];
+      pendingPromo = null;
+      sendPlayerMove(uci);
+    };
+    cont.appendChild(div);
+  });
+  modal.classList.add('show');
+}
+
+// ── API Calls ────────────────────────────────────────────────────────────────
+
+function log(type, msg) {
+  const el = document.getElementById('apiLog');
+  el.innerHTML += `<div class="${type}">${msg}</div>`;
+  el.scrollTop = el.scrollHeight;
+}
+
+function setStatus(s, label) {
+  const el = document.getElementById('statusBadge');
+  el.className = `status-badge status-${s}`;
+  el.textContent = label || s.toUpperCase();
+}
+
+async function newGame() {
+  const url = document.getElementById('apiUrl').value.replace(/\/$/, '');
+  const role = document.getElementById('playerColor').value;
+
+  document.getElementById('newGameBtn').disabled = true;
+  document.getElementById('resetBtn').disabled = true;
+  setStatus('thinking', 'STARTING...');
+  log('req', `POST ${url}/game  { role: "${role}" }`);
+
+  try {
+    const res = await fetch(`${url}/game`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+
+    log('res', `→ game_id: ${data.game_id}  ai_role: ${data.ai_role}${data.ai_move ? `  ai_move: ${data.ai_move}` : ''}`);
+
+    gameId = data.game_id;
+    aiRole = data.ai_role;
+    currentFen = data.fen;
+    moveHistory = [];
+    lastMove = null;
+    gameOver = false;
+    selectedSq = null;
+    legalMoves = [];
+    flipped = (aiRole === 'black'); // player is white = normal view; player is black = flip
+
+    // If AI moved first
+    if (data.ai_move) {
+      lastMove = { from: data.ai_move.slice(0,2), to: data.ai_move.slice(2,4) };
+      moveHistory.push({ ai: data.ai_move });
+      playerTurn = true;
+    } else {
+      playerTurn = true;
+    }
+
+    // If AI is white and hasn't moved yet (shouldn't happen but safety)
+    playerTurn = !(aiRole === 'white' && !data.ai_move) ;
+
+    document.getElementById('gameIdDisplay').innerHTML = `Game: <span>${gameId}</span>`;
+    document.getElementById('resetBtn').disabled = false;
+    document.getElementById('newGameBtn').disabled = false;
+
+    setStatus('ongoing', 'YOUR TURN');
+    updateMoveLog();
+    renderBoard(currentFen);
+
+  } catch(e) {
+    log('err', `✗ ${e.message}`);
+    setStatus('waiting', 'ERROR');
+    document.getElementById('newGameBtn').disabled = false;
+  }
+}
+
+async function sendPlayerMove(uci) {
+  if (!gameId || !playerTurn || gameOver) return;
+
+  playerTurn = false;
+  const url = document.getElementById('apiUrl').value.replace(/\/$/, '');
+  const diff = parseInt(document.getElementById('difficulty').value);
+
+  setStatus('thinking', 'AI THINKING...');
+  log('req', `POST ${url}/play  { game_id: "${gameId}", player_move: "${uci}", difficulty: ${diff} }`);
+
+  // Optimistic move display
+  lastMove = { from: uci.slice(0,2), to: uci.slice(2,4) };
+  renderBoard(currentFen);
+
+  try {
+    const res = await fetch(`${url}/play`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ game_id: gameId, player_move: uci, difficulty: diff })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      log('err', `✗ ${data.detail}`);
+      // Revert
+      playerTurn = true;
+      lastMove = null;
+      setStatus('ongoing', 'YOUR TURN');
+      renderBoard(currentFen);
+      return;
+    }
+
+    log('res', `→ ai_move: ${data.move}  status: ${data.status}`);
+
+    currentFen = data.fen;
+    if (data.move) lastMove = { from: data.move.slice(0,2), to: data.move.slice(2,4) };
+
+    moveHistory.push({ player: uci, ai: data.move });
+    updateMoveLog();
+
+    const s = data.status;
+    if (s === 'checkmate' || s === 'stalemate') {
+      gameOver = true;
+      if (s === 'checkmate') {
+        // Who won?
+        const winner = data.move ? 'AI' : 'You';
+        setStatus('checkmate', `CHECKMATE — ${winner} WIN`);
+      } else {
+        setStatus('stalemate', 'STALEMATE');
+      }
+    } else if (s === 'check') {
+      setStatus('check', 'CHECK — YOUR TURN');
+      playerTurn = true;
+    } else {
+      setStatus('ongoing', 'YOUR TURN');
+      playerTurn = true;
+    }
+
+    renderBoard(currentFen);
+
+  } catch(e) {
+    log('err', `✗ ${e.message}`);
+    playerTurn = true;
+    setStatus('ongoing', 'YOUR TURN');
+    renderBoard(currentFen);
+  }
+}
+
+function resetBoard() {
+  gameId = null; aiRole = null;
+  currentFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  selectedSq = null; legalMoves = []; moveHistory = []; lastMove = null;
+  playerTurn = false; gameOver = false; flipped = false;
+  document.getElementById('gameIdDisplay').textContent = 'No active game';
+  document.getElementById('moveLog').innerHTML = '<span style="color:var(--muted)">No moves yet</span>';
+  document.getElementById('apiLog').innerHTML = '<span class="req">// API log will appear here</span>';
+  setStatus('waiting', 'WAITING');
+  renderBoard(currentFen);
+}
+
+function updateMoveLog() {
+  const el = document.getElementById('moveLog');
+  if (!moveHistory.length) return;
+  el.innerHTML = moveHistory.map((m, i) => `
+    <div class="entry">
+      <span class="num">${i+1}.</span>
+      <span class="player-m">${m.player || '—'}</span>
+      <span class="ai-m">${m.ai || '—'}</span>
+    </div>
+  `).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── Difficulty display ───────────────────────────────────────────────────────
+document.getElementById('difficulty').addEventListener('input', function() {
+  document.getElementById('diffVal').textContent = this.value;
+});
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+resetBoard();
+</script>
+</body>
+</html>
