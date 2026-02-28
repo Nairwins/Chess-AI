@@ -1,46 +1,4 @@
-# ─── Python ─────────────────────────────
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual environments
 .chess/
-venv/
-env/
-.venv/
-
-# Environment variables
+__pycache__/
+*.pyc
 .env
-.env.*
-
-# Distribution / packaging
-build/
-dist/
-*.egg-info/
-*.egg
-
-# Logs
-*.log
-
-# VSCode / IDE
-.vscode/
-.idea/
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Pytest / coverage
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Uvicorn / runtime
-*.pid
-*.sqlite3
-
-# Node (if you later add frontend tooling)
-node_modules/
-
-# Misc
-*.swp
